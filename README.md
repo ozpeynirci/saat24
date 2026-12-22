@@ -1,0 +1,21 @@
+# Saat24
+
+Windows için 24 saat gösteren, iki kollu analog masaüstü saati. Akrep günde bir tur atar. Kadranın içi, seçilen şehrin o günkü gün doğumu ve batımına göre gündüz ve gece olarak ikiye ayrılır.
+
+![Saat24](ekran.png)
+
+Kurulum ve internet gerektirmez. Alt+Tab listesinde ve görev çubuğunda görünmez.
+
+## Kullanım
+
+`Saat24.exe` dosyasını indirip çalıştırın. Dosya imzasız olduğu için Windows ilk açılışta uyarı verebilir.
+
+- **Sağ tık:** renk, gündüz-gece çizgisi, saniye (yok, sekmeli, akıcı), şehir, boyut, opaklık ve diğer ayarlar. Seçeneğin üzerine gelince saat önizleme gösterir.
+- **Fare tekerleği:** boyut. **Ctrl + tekerlek:** opaklık.
+- **Sürükleme:** saati taşır.
+
+Ayarlar `%APPDATA%\Saat24\ayar.ini` dosyasında tutulur. Windows ile açılması için `Win+R` → `shell:startup` klasörüne kısayol koyun.
+
+## Derleme
+
+Visual Studio'nun "Desktop development with C++" bileşeni kuruluyken `derle.bat` dosyasını çalıştırın. Kod tek dosyadır (`Saat24.cpp`, Win32 ve GDI+).
