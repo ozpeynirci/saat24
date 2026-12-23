@@ -22,8 +22,9 @@ Kurulum ve internet gerektirmez. Alt+Tab listesinde ve görev çubuğunda görü
 - **Sağ tık:** renk, gündüz-gece çizgisi, saniye (yok, sekmeli, akıcı), şehir, boyut, opaklık ve diğer ayarlar. Seçeneğin üzerine gelince saat önizleme gösterir.
 - **Fare tekerleği:** boyut. **Ctrl + tekerlek:** opaklık.
 - **Sürükleme:** saati taşır.
+- **Windows ile başlat:** sağ tık menüsünde işaretleyin, saat bilgisayar açılınca kendiliğinden gelir. Exe dosyasını taşırsanız bir kez elle açmanız yeter.
 
-Ayarlar `%APPDATA%\Saat24\ayar.ini` dosyasında tutulur. Windows ile açılması için `Win+R` → `shell:startup` klasörüne kısayol koyun.
+Ayarlar `%APPDATA%\Saat24\ayar.ini` dosyasında tutulur.
 
 ## Derleme
 

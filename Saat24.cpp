@@ -26,6 +26,7 @@ using namespace Gdiplus;
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "ole32.lib")
 #endif
 
@@ -61,7 +62,7 @@ static HWND pencere;
 static std::wstring dosya;
 static HANDLE tekKopya;
 enum { WM_MENU = WM_APP + 1 };
-enum { M_RENK = 100, M_CIZGI = 200, M_SEHIR = 300, M_BOYUT = 400, M_OPAK = 500, M_NOKTA = 550, M_USTTE = 600, M_HEPSI, M_ONIKI, M_KAPAT };
+enum { M_RENK = 100, M_CIZGI = 200, M_SEHIR = 300, M_BOYUT = 400, M_OPAK = 500, M_NOKTA = 550, M_USTTE = 600, M_HEPSI, M_ONIKI, M_BASLAT, M_KAPAT };
 
 // ---------- Ayar dosyası ----------
 static int oku(const wchar_t* ad, int v, int az, int cok) { int n = GetPrivateProfileIntW(L"Saat", ad, v, dosya.c_str()); return n < az || n > cok ? v : n; }
@@ -80,6 +81,32 @@ static void ayarYaz() {
   yaz(L"renk", ayar.renk); yaz(L"cizgi", ayar.cizgi); yaz(L"sehir", ayar.sehir); yaz(L"boyut", ayar.boyut); yaz(L"opak", ayar.opak);
   yaz(L"ustte", ayar.ustte); yaz(L"hepsi", ayar.hepsi); yaz(L"oniki", ayar.oniki); yaz(L"nokta", ayar.nokta);
   RECT r; if (pencere && GetWindowRect(pencere, &r)) { yaz(L"x", r.left); yaz(L"y", r.top); yaz(L"yer", 1); }
+}
+
+// ---------- Windows ile başlat ----------
+// Yalnız bu kullanıcı için, yönetici izni gerekmez. Görev Yöneticisi > Başlangıç'ta "Saat24" olarak görünür;
+// oradan kapatılırsa Windows bunu ONAY anahtarına yazar (ilk baytı tek sayı), menüdeki işaret de ona uyar.
+static const wchar_t* BASLAT = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+static const wchar_t* ONAY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+static std::wstring baslatKaydi() {
+  wchar_t v[1024] = L""; DWORD b = sizeof(v);
+  return RegGetValueW(HKEY_CURRENT_USER, BASLAT, L"Saat24", RRF_RT_REG_SZ, nullptr, v, &b) == ERROR_SUCCESS ? v : L"";
+}
+static bool baslatAcik() {
+  if (baslatKaydi().empty()) return false;
+  BYTE v[64] = {}; DWORD b = sizeof(v);
+  return RegGetValueW(HKEY_CURRENT_USER, ONAY, L"Saat24", RRF_RT_REG_BINARY, nullptr, v, &b) != ERROR_SUCCESS || !(v[0] & 1);
+}
+static bool baslatYaz() {
+  wchar_t yol[1000]; DWORD n = GetModuleFileNameW(nullptr, yol, 1000); if (!n || n >= 1000) return false;
+  std::wstring k = L"\"" + std::wstring(yol) + L"\"";
+  return k == baslatKaydi() || RegSetKeyValueW(HKEY_CURRENT_USER, BASLAT, L"Saat24", REG_SZ, k.c_str(), (DWORD)((k.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+static void baslatDegistir() {
+  bool ac = !baslatAcik();
+  LSTATUS e = RegDeleteKeyValueW(HKEY_CURRENT_USER, ONAY, L"Saat24"); (void)e; // yoksa sorun değil
+  bool oldu = ac ? baslatYaz() : RegDeleteKeyValueW(HKEY_CURRENT_USER, BASLAT, L"Saat24") == ERROR_SUCCESS;
+  if (!oldu) MessageBoxW(pencere, L"Başlangıç ayarı değiştirilemedi.", L"Saat24", MB_OK | MB_ICONWARNING);
 }
 
 // ---------- Güneş (NOAA yaklaşık denklemi) ----------
@@ -273,7 +300,7 @@ static void menuAc(POINT p) {
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
   oge(m, M_USTTE, L"Her zaman üstte", ayar.ustte); oge(m, M_HEPSI, L"Bütün rakamlar", ayar.hepsi);
   oge(m, M_ONIKI, L"12 üstte, 24 altta", ayar.oniki);
-  AppendMenuW(m, MF_SEPARATOR, 0, nullptr); oge(m, M_KAPAT, L"Kapat", false);
+  AppendMenuW(m, MF_SEPARATOR, 0, nullptr); oge(m, M_BASLAT, L"Windows ile başlat", baslatAcik()); oge(m, M_KAPAT, L"Kapat", false);
   // Menü saatin yanına açılsın; soldayken sağa açılan alt menüler de saati kapatmasın diye arada yer kalır
   RECT r; GetWindowRect(pencere, &r); MONITORINFO mi = {sizeof(mi)}; GetMonitorInfoW(MonitorFromWindow(pencere, MONITOR_DEFAULTTONEAREST), &mi);
   bool sol = (r.left + r.right) / 2 > (mi.rcWork.left + mi.rcWork.right) / 2;
@@ -288,7 +315,8 @@ static void menuAc(POINT p) {
   PostMessageW(pencere, WM_NULL, 0, 0); DestroyMenu(m);
   bool vardi = onizle; onizle = false;
   if (id == M_KAPAT) { menude = false; guncelle(); DestroyWindow(pencere); return; }
-  if (id && sec(ayar, id)) { guncelle(true); if (id == M_USTTE) ustte(); ayarYaz(); }
+  if (id == M_BASLAT) { if (vardi) guncelle(true); baslatDegistir(); }
+  else if (id && sec(ayar, id)) { guncelle(true); if (id == M_USTTE) ustte(); ayarYaz(); }
   else if (vardi) guncelle(true);
   menude = false; kur();
 }
@@ -326,6 +354,7 @@ int WINAPI WinMain(HINSTANCE ornek, HINSTANCE, LPSTR, int) {
   if (!dk || !dk((HANDLE)(INT_PTR)-4)) SetProcessDPIAware();
   GdiplusStartupInput gi; ULONG_PTR jeton; GdiplusStartup(&jeton, &gi, nullptr);
   ayarOku();
+  if (!baslatKaydi().empty()) baslatYaz(); // exe taşındıysa başlangıç kaydı yeni yeri göstersin
   WNDCLASSEXW s = {sizeof(s)}; s.lpfnWndProc = olay; s.hInstance = ornek; s.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW); s.hIcon = LoadIconW(ornek, MAKEINTRESOURCEW(1)); s.lpszClassName = L"Saat24";
   RegisterClassExW(&s);
   // WS_EX_TOOLWINDOW: Alt+Tab'da ve görev çubuğunda görünmez
